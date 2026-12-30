@@ -1,0 +1,24 @@
+[
+ {
+  "what": "Subway, Staten Island Railway and bus timetables, stations, entrances and tracks",
+  "who": "Metropolitan Transportation Authority, open data (GTFS feeds and data.ny.gov)",
+  "note": "Changed: heights, platforms and running tracks are our own reconstruction. Not endorsed by the MTA.",
+  "licence": "Free of charge under the MTA's terms for its data feeds, as is, without a warranty"
+ },
+ {
+  "what": "Streets, railway and tunnel lines, stair outlines, spot heights, bus lanes, bus shelters, shoreline",
+  "who": "City of New York, NYC Open Data",
+  "note": "Changed: joined to one network, simplified, laid on the terrain.",
+  "licence": "Public data: no licence fee, no warranty"
+ },
+ {
+  "what": "Number of platforms and tracks, depths, opening years",
+  "who": "Wikipedia contributors, articles on the stations and tunnels, read December 2026 (facts only)",
+  "licence": "Creative Commons BY-SA 4.0 for the articles; no text taken"
+ },
+ {
+  "what": "Staten Island Ferry",
+  "who": "Course: NYC Open Data. Every 30 minutes, 25 minutes under way: published service; the minutes of departure are ours",
+  "licence": "Public data: no licence fee, no warranty"
+ }
+]

@@ -1,0 +1,13 @@
+# Local only: plans, logs, pictures, experiments and build tools
+/plan/
+/public/
+/pixel/
+/art/
+/tools/
+/PLAN.md
+/FIXES.md
+# Made by the tools, never loaded by the game
+/data/sources.json
+/data/transit/buslanes.json
+/data/transit/tubes.json
+.DS_Store

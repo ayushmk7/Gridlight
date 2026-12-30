@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gridlight</title>
+<meta name="description" content="A browser game: swing, run, climb, swim and ride through all five boroughs of New York City.">
+<meta name="claude:search" content="Gridlight is an interactive 3D New York style city that runs in the browser with three.js. Tour or fly freely over avenues, towers, traffic and rivers. Controls change the time of day from dawn to night, the season, and the weather.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+  :root { color-scheme: dark; --ink: #f3efe6; --panel: rgb(16 20 28 / .76); --lamp: #ffc46b; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #10141c; color: var(--ink);
+    font: 500 1rem/1.35 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+  html { font-size: 81.25%; } /* 13px, and it follows the reader's own text size */
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  canvas:active { cursor: grabbing; }
+  h1 { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 16px; margin: 0; padding: 5px 10px;
+    font-size: 15px; font-weight: 600; background: var(--panel); border-radius: 6px; pointer-events: none; }
+  #ui { position: fixed; left: 16px; bottom: max(16px, env(safe-area-inset-bottom)); max-width: calc(100% - 32px);
+    background: var(--panel); border-radius: 8px; }
+  summary { padding: 8px 12px; cursor: pointer; border-radius: 8px; }
+  #panel { padding: 2px 12px 11px; display: grid; gap: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  label { display: flex; align-items: center; gap: 8px; }
+  label[for=hour] { flex: 1; }
+  input[type=range] { flex: 1; min-width: 110px; accent-color: var(--lamp); }
+  output { font-variant-numeric: tabular-nums; }
+  button, select { font: inherit; color: inherit; background: rgb(255 255 255 / .12); border: 0; border-radius: 5px;
+    padding: 5px 9px; min-height: 30px; cursor: pointer; }
+  option { background: #1a1f2a; }
+  button:hover, select:hover { background: rgb(255 255 255 / .22); }
+  button[aria-pressed=true] { background: var(--lamp); color: #1b1408; }
+  :focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
+  #hint { margin: 0; opacity: .85; font-size: 12px; }
+  #msg { position: fixed; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center;
+    font-size: 15px; background: #10141c; }
+  #msg button { justify-self: center; margin-top: 14px; }
+  /* The first picture: a still of the view the tour opens with. It fades once Play is there, when trees and reflections of the live one have come in; any key or click takes it away. As tall as the window: the live view keeps its height angle too */
+  #harbour { position: fixed; inset: 0; background: #6b4f4d url(assets/harbour.jpg) center / auto 100%; pointer-events: none; transition: opacity 1.5s 4.5s; } #harbour.done { opacity: 0; } :is(.choosing, .playing) #harbour { display: none; }
+  #harbour ~ #msg { place-content: start center; padding-top: 58vh; background: none; text-shadow: 0 0 3px #000, 0 0 8px #000; }
+  #start { position: fixed; left: 50%; top: 58%; transform: translateX(-50%); min-width: 200px; min-height: 60px; font-size: 22px; font-weight: 600; background: var(--lamp); color: #1b1408; }
+  #start:hover { background: #ffd691; }
+  :is(.choosing, .playing) #start { display: none; }
+  /* Hero screen (js/avatar.js). The city keeps running behind it; #hero-stage is the free area the hero is framed in. */
+  #hero-open { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 16px; max-width: calc(100% - 140px); padding: 7px 14px;
+    background: var(--lamp); color: #1b1408; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #hero-open:hover { background: #ffd691; }
+  .choosing :is(#ui, h1, #hero-open, #play-go, #play) { visibility: hidden; }
+  /* Play mode (js/player.js) */
+  #play-go { position: fixed; top: calc(max(14px, env(safe-area-inset-top)) + 46px); right: 16px; max-width: calc(100% - 140px); padding: 7px 14px; background: var(--panel); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #play-go:hover { background: rgb(44 50 62 / .92); }
+  #play { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #reticle { position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; will-change: transform; }
+  #reticle path { fill: none; stroke-linecap: round; } #reticle path:first-child { stroke: rgb(10 12 18 / .65); stroke-width: 4.5; } #reticle path + path { stroke: var(--lamp); stroke-width: 2.2; }
+  #aim { position: absolute; left: calc(50% - 24px); top: calc(50% - 24px); width: 48px; height: 48px; } #aim :is(path, circle) { fill: none; stroke-linecap: round; stroke: rgb(10 12 18 / .6); stroke-width: 4; } #aim :is(path, circle) + * { stroke: #fff; stroke-width: 1.8; } #aim .hold :last-child { stroke: var(--lamp); stroke-width: 2.4; }
+  #aim g { display: none; } #aim[data-state=hold] .hold, #aim[data-state=far] .far, #aim:is([data-state=none], [data-state=sky]) .none { display: inline; }
+  #aim-far { position: absolute; left: 50%; top: calc(50% + 20px); transform: translateX(-50%); font-size: 12px; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #000, 0 0 3px #000; } #aim-dot { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 1px; background: var(--lamp); box-shadow: 0 0 0 1.5px rgb(10 12 18 / .6); } #aim-dot[data-state=sky] { left: -13px; top: -13px; width: 26px; height: 26px; box-sizing: border-box; border: 2.5px dashed var(--lamp); border-radius: 50%; background: radial-gradient(var(--lamp) 0 2px, rgb(10 12 18 / .35) 3px); box-shadow: none; }
+  #play :is(#play-hint, #play-note) { position: absolute; left: 50%; transform: translateX(-50%); margin: 0; padding: 4px 10px; background: var(--panel); border-radius: 6px; font-size: 12px; text-align: center; }
+  #play-hint { bottom: max(16px, env(safe-area-inset-bottom)); width: max-content; max-width: calc(100% - 520px); font-size: 14px; } #play-note { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 44px); }
+  #map { position: absolute; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 6px; } #map[hidden] { display: none; }
+  #map canvas { position: static; width: 168px; height: 168px; border-radius: 50%; box-shadow: 0 0 0 2px rgb(243 239 230 / .7), 0 2px 12px rgb(0 0 0 / .4); } #map span { padding: 2px 8px; background: var(--panel); border-radius: 5px; font-size: 12px; }
+  @media (pointer: coarse) { #map { right: auto; bottom: auto; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); } #map canvas { width: 96px; height: 96px; } #map span { display: none; } .playing h1 { display: none; } }
+  #map :is(canvas, kbd) { grid-area: 1 / 1; } #map kbd { align-self: start; margin-left: 132px; min-width: 22px; padding: 2px 6px; text-align: center; font: inherit; font-size: 12px; font-weight: 600; background: var(--panel); border-radius: 5px; }
+  #depth { position: absolute; left: max(18px, env(safe-area-inset-left)); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; text-shadow: 0 0 3px #000, 0 0 3px #000; } #depth[hidden] { display: none; }
+  #depth span { position: relative; width: 3px; height: 150px; border-radius: 2px; background: rgb(243 239 230 / .35); box-shadow: 0 0 0 1px rgb(10 12 18 / .35); } #depth i { position: absolute; left: -4px; width: 11px; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--lamp); }
+  /* City map (js/bigmap.js) */
+  #bigmap-open { display: none; position: absolute; left: max(14px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); width: 96px; height: 96px; padding: 0 0 4px; border-radius: 50%; align-items: end; justify-content: center; font-size: 13px; font-weight: 600; background: none; text-shadow: 0 0 3px #000, 0 0 3px #000; pointer-events: auto; }
+  #map[hidden] ~ #bigmap-open { height: 44px; width: 64px; padding: 0; align-items: center; border-radius: 5px; background: var(--panel); }
+  @media (pointer: coarse) { #map kbd { display: none; } #bigmap-open { display: flex; } }
+  #bigmap { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: inherit; background: #17354d; overflow: hidden; }
+  #bigmap canvas { outline: 0; } /* a cross in the middle shows the focus */
+  #bigmap > :not(canvas) { position: absolute; background: rgb(16 20 28 / .9); border-radius: 8px; }
+  #bigmap-find { left: max(16px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); width: min(22rem, calc(100% - 7.5rem)); padding: 10px 12px; }
+  #bigmap-find h2 { margin: 0 0 6px; font-size: 1.15rem; font-weight: 600; }
+  #bigmap-ask { width: 100%; min-height: 34px; padding: 5px 9px; font: inherit; font-size: max(1rem, 16px); color: inherit; background: rgb(0 0 0 / .35); border: 1px solid rgb(255 255 255 / .28); border-radius: 5px; }
+  #bigmap-count { margin: 6px 0 0; font-size: .92rem; } #bigmap-count:empty { display: none; }
+  #bigmap-found { max-height: min(50vh, 24rem); margin: 0; padding: 0; overflow: auto; list-style: none; } #bigmap-found button { display: flex; justify-content: space-between; gap: 10px; width: 100%; margin-top: 4px; text-align: left; } #bigmap-found small { flex: none; opacity: .8; }
+  #bigmap #bigmap-close { right: max(16px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); min-height: 40px; padding: 5px 14px; }
+  #bigmap-zoom { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); display: grid; gap: 4px; padding: 5px; } #bigmap-zoom button { min-width: 40px; min-height: 40px; }
+  #bigmap-key { left: max(16px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); font-size: .92rem; }
+  #bigmap-key ul { margin: 0; padding: 0 12px 10px; list-style: none; } #bigmap-key li { display: flex; align-items: center; gap: 8px; padding: 2px 0; } #bigmap-key i { width: 16px; height: 12px; border-radius: 3px; }
+  #bigmap-layers { display: grid; padding: 6px 12px 10px; border-top: 1px solid rgb(255 255 255 / .16); } #bigmap-layers label { min-height: 26px; } #bigmap-north[aria-pressed=true], #bigmap-way { background: var(--lamp); color: #1b1408; font-weight: 600; }
+  #bigmap-card { flex-wrap: wrap; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 460px); padding: 9px 14px; } #bigmap-say { margin: 0; } #bigmap-far { flex: none; font-variant-numeric: tabular-nums; color: #8fe0ff; } #bigmap-far:empty { display: none; }
+  @media (max-width: 1000px) { #bigmap-card { left: 16px; right: 80px; transform: none; width: auto; max-width: none; } #bigmap-key { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 74px); } #bigmap-key:has(#bigmap-layers:not([hidden])) { top: calc(max(14px, env(safe-area-inset-top)) + 98px); bottom: auto; max-height: 48vh; overflow: auto; } #bigmap-find { z-index: 1; } }
+  #touch { display: none; } #stick, #touch button { position: absolute; pointer-events: auto; touch-action: none; }
+  #stick { left: max(22px, env(safe-area-inset-left)); bottom: max(26px, env(safe-area-inset-bottom)); width: 124px; height: 124px; border-radius: 50%; background: rgb(16 20 28 / .45); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .28); }
+  #stick i { position: absolute; inset: 36px; border-radius: 50%; background: rgb(243 239 230 / .6); }
+  #touch button { min-width: 64px; height: 52px; background: rgb(16 20 28 / .6); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .28); }
+  #touch [data-do=cable] { right: 18px; bottom: 96px; width: 88px; height: 72px; color: #1b1408; background: rgb(255 196 107 / .88); font-weight: 600; }
+  #touch [data-do=jump] { right: 18px; bottom: 30px; width: 88px; } #touch [data-do=dive] { right: 118px; bottom: 30px; } #touch [data-do=reelIn] { right: 118px; bottom: 96px; } #touch [data-do=grip] { right: 18px; bottom: 180px; width: 88px; } #touch [data-do=pause] { right: 16px; top: 62px; height: 44px; }
+  #touch [data-do=line] { display: none; right: 18px; bottom: 96px; width: 88px; height: 72px; color: #1b1408; background: rgb(255 196 107 / .88); font-weight: 600; } #touch[data-aim=true] [data-do=line] { display: block; } #touch[data-aim=true] [data-do=cable] { right: 118px; bottom: 162px; width: 64px; height: 52px; color: inherit; background: rgb(16 20 28 / .6); font-weight: 400; }
+  @media (pointer: coarse) { #touch { display: block; } .playing #ui { display: none; } }
+  @media (max-width: 1000px) { .playing #play-hint { bottom: 64px; max-width: calc(100% - 24px); } .playing #play-note { bottom: 108px; } }
+  @media (pointer: coarse) { .playing #play-hint { bottom: auto; top: 116px; } .playing #play-note { bottom: auto; top: 166px; } }
+  @media (pointer: coarse) and (max-width: 380px) { #stick { left: 14px; width: 104px; height: 104px; } #stick i { inset: 28px; } #touch [data-do=dive], #touch [data-do=reelIn] { right: 114px; } }
+  @media (pointer: coarse) and (max-height: 420px) { #touch [data-do=grip] { right: 190px; bottom: 96px; } .playing #play-hint { top: 62px; max-width: calc(100% - 220px); } .playing #play-note { top: 106px; } }
+  #pause { width: min(26.25rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 1.1rem 1.25rem; border: 0; border-radius: 8px; color: inherit; background: rgb(16 20 28 / .94); overflow: auto; }
+  #pause::backdrop { background: rgb(10 12 18 / .45); }
+  #pause h2 { margin: 0 0 .5rem; font-size: 1.3rem; font-weight: 600; outline: 0; }
+  #pause > button { display: block; width: 100%; margin-bottom: .4rem; min-height: 2.75rem; } #pause #pause-go { background: var(--lamp); color: #1b1408; font-weight: 600; }
+  @media (min-width: 48rem) { #pause { width: 48rem; } #pause[open] { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; align-content: start; } #pause > :is(h2, h3, p, #pause-go, #binds) { grid-column: 1 / -1; } #pause #binds { grid-template-columns: 1fr 1fr 1fr; } #pause > button { min-height: 2.4rem; } }
+  #pause h3 { margin: .7rem 0 .4rem; font-size: .82rem; font-weight: 600; } #binds { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem 1rem; }
+  #binds div { display: flex; align-items: center; justify-content: space-between; gap: .4rem; font-size: .86rem; } #binds button { min-width: 3.9rem; } #pause label { margin: .45rem 0; } #pause label input[type=range] { flex: 1; min-width: 0; } #pause output { min-width: 2.2rem; font-variant-numeric: tabular-nums; } #pause p { margin: .5rem 0 0; font-size: .86rem; opacity: .85; } #pause #pause-say { min-height: 1.1em; color: var(--lamp); opacity: 1; }
+  @media (pointer: coarse) { #binds button, #pause label { min-height: 2.75rem; } }
+  @media (max-width: 420px) { #binds { grid-template-columns: 1fr; } }
+  #trials h3 { margin: 1.1rem 0 .4rem; font-size: 1rem; font-weight: 600; } #trials p { margin: .4rem 0 0; opacity: .88; } #trials #trials-say { color: var(--lamp); opacity: 1; flex: 1 1 100%; } #trials #trials-say:empty { display: none; } #trials ul { list-style: none; margin: 0; padding: 0; }
+  #trials li, #trials-day { display: flex; align-items: center; justify-content: space-between; gap: .3rem .8rem; padding: .35rem 0; } #trials li + li { border-top: 1px solid rgb(255 255 255 / .1); } #trials-day { flex-wrap: wrap; padding: .7rem .9rem; border-radius: 8px; background: rgb(255 255 255 / .07); } #trials-day span { flex: 1 1 14rem; }
+  #trials li b, #trials li span { display: block; font-weight: 500; } #trials li span { font-size: .9rem; opacity: .75; } #trials li button, #trials-day button { flex: none; min-height: 2.6rem; } #trials-day button { background: var(--lamp); color: #1b1408; font-weight: 600; } #trials-stop { width: 100%; margin-top: .6rem; min-height: 2.6rem; }
+  #trial-line { position: absolute; left: 50%; top: max(14px, env(safe-area-inset-top)); translate: -50%; margin: 0; padding: .4rem .9rem; max-width: min(34rem, calc(100% - 24px)); text-align: center; white-space: pre-wrap; background: var(--panel); border-radius: 8px; font-size: 1.15rem; font-variant-numeric: tabular-nums; } #trial-line[hidden] { display: none; }
+  @media (max-width: 1000px) { #trial-line { top: 62px; } } body:has(#ride-way:not([hidden])) #trial-line { top: 130px; }
+  .photo > :not(#view, dialog, #msg) { visibility: hidden !important; } .photo > :not(#view, dialog, #msg) * { visibility: hidden !important; }
+  #photo { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; color: inherit; outline: 0; touch-action: none; cursor: grab; overflow: hidden; } #photo::backdrop { background: none; }
+  #photo-panel { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: min(26rem, calc(100% - 32px)); display: grid; gap: .45rem; padding: .8rem 1rem; background: var(--panel); border-radius: 8px; cursor: default; }
+  #photo-panel output { min-width: 5.6rem; } #photo-hero { white-space: nowrap; } #photo-panel input { min-width: 0; } #photo-panel p { margin: 0; font-size: .86rem; opacity: .85; } #photo-say:empty { display: none; } #photo #photo-say { color: var(--lamp); opacity: 1; overflow-wrap: anywhere; } #photo-panel .row button { flex: 1; min-height: 2.75rem; } #photo-save { background: var(--lamp); color: #1b1408; font-weight: 600; }
+  @media (pointer: coarse) { #photo-panel label { min-height: 2.6rem; } #photo-panel button { min-height: 2.75rem; } }
+  #credits, #trials { width: min(44rem, calc(100% - 1.5rem)); max-height: calc(100% - 1.5rem); padding: 1.1rem 1.25rem; border: 0; border-radius: 8px; color: inherit; background: #10141c; overflow: auto; overflow-wrap: anywhere; }
+  #credits h2, #trials h2 { margin: 0; font-size: 1.3rem; font-weight: 600; outline: 0; } #credits dt { margin-top: 1rem; font-weight: 600; } #credits dd { margin: .15rem 0 0; opacity: .88; } #credits a { color: var(--lamp); }
+  #credits button, #trials-close { position: sticky; bottom: -.1rem; width: 100%; margin-top: 1.1rem; box-shadow: 0 0 0 1.2rem #10141c; min-height: 2.75rem; background: var(--lamp); color: #1b1408; font-weight: 600; }
+  #hero { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; overflow: hidden;
+    padding: max(1.2308rem, env(safe-area-inset-top)) max(1.5385rem, env(safe-area-inset-right)) max(1.2308rem, env(safe-area-inset-bottom)) max(1.5385rem, env(safe-area-inset-left));
+    background: linear-gradient(90deg, rgb(12 15 22 / .72), transparent 34%, transparent 60%, rgb(12 15 22 / .6)); }
+  #hero[open] { display: grid; gap: .9231rem 1.5385rem; grid-template: "head stage side" auto "cards stage side" minmax(0, 1fr) "cards clips side" auto / 19.2308rem minmax(0, 1fr) 27.6923rem; }
+  #hero::backdrop { background: none; }
+  #hero-head { grid-area: head; }
+  #hero h2 { outline: 0; margin: 0 0 1.0769rem; font-size: 2rem; line-height: 1.1; font-weight: 600; }
+  #hero-head label { display: block; font-size: .9231rem; text-shadow: 0 1px 3px #000; }
+  #hero input:is([type=text], :not([type])) { width: 100%; font: inherit; color: inherit; background: rgb(0 0 0 / .35); border: 1px solid rgb(255 255 255 / .28); border-radius: 5px; padding: .4615rem .6923rem; min-height: 2.6154rem; }
+  #hero #hero-name { margin-top: .3077rem; font-size: 1.3077rem; font-weight: 600; }
+  #hero-presets { grid-area: cards; display: grid; grid-template-columns: minmax(0, 1fr); gap: .6154rem; align-content: start; overflow: auto; padding: 2px; margin: -2px; }
+  #hero[data-step=pick] :is(#hero-panel, #hero-actions, #hero-head label, #hero-back), #hero[data-step=make] #hero-presets { display: none; }
+  #hero[data-step=pick] #hero-presets { gap: .9231rem; }
+  #hero[data-step=pick] #hero-side { pointer-events: none; } #hero-close { pointer-events: auto; } /* only Close is left in it, and it can lie over the cards */
+  #hero-back { margin-bottom: .9231rem; } #hero-back, #hero-close { background: rgb(28 33 43 / .94); } #hero-back:hover, #hero-close:hover { background: rgb(74 82 98); }
+  .mine { display: contents; }
+  .news { display: flex; align-items: center; justify-content: space-between; gap: .6154rem; padding: .4615rem .4615rem .4615rem 1rem; background: var(--panel); border-radius: 8px; overflow-wrap: anywhere; }
+  .card { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3077rem; padding: 1rem; background: var(--panel); border-radius: 8px; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); }
+  .card.on { box-shadow: inset 0 0 0 2px var(--lamp); }
+  .card .see, .card .see:hover { display: grid; grid-template-columns: minmax(0, 1fr); gap: .3077rem; padding: 0; text-align: left; background: none; color: inherit; }
+  .card .row { margin-top: .6154rem; } .card .row button { flex: 1 1 auto; min-height: 2.7692rem; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mine .row { gap: .3077rem; } .mine .row button { padding: .3846rem .5385rem; }
+  .card .go { background: var(--lamp); color: #1b1408; font-weight: 600; } .card .go:hover { background: #ffd691; }
+  .card b { font-size: 1.2308rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+  .card .line { font-size: .9231rem; opacity: .86; }
+  .strip { display: flex; gap: .3077rem; margin-top: 3px; }
+  .strip i { width: 1.5385rem; height: .4615rem; border-radius: 3px; box-shadow: 0 0 0 1px rgb(255 255 255 / .5); }
+  #hero-stage { grid-area: stage; position: relative; min-height: 0; border-radius: 8px; touch-action: none; cursor: grab; }
+  #hero-stage:active { cursor: grabbing; }
+  #hero-wait { grid-area: stage; z-index: 1; place-self: center; max-width: 26.1538rem; padding: 1.2308rem 1.5385rem; text-align: center; font-size: 1.1538rem; background: var(--panel); border-radius: 8px; }
+  #hero-wait p { margin: 0; }
+  #hero-retry { margin-top: .9231rem; }
+  #hero[data-state=ready] #hero-wait, #hero:not([data-state=failed]) #hero-retry { display: none; }
+  #hero:not([data-state=ready]) :is(#hero-head label, #hero-presets, #hero-clips, #hero-panel, #hero-actions) { visibility: hidden; }
+  #hero-clips { grid-area: clips; justify-self: center; display: flex; flex-wrap: wrap; justify-content: center; gap: .4615rem; padding: .4615rem; background: var(--panel); border-radius: 8px; }
+  #hero-side { grid-area: side; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: .7692rem; min-height: 0; }
+  #hero-close { justify-self: end; }
+  #hero-panel { display: grid; grid-template-rows: auto auto minmax(0, 1fr); min-height: 0; background: var(--panel); border-radius: 8px; }
+  #hero-tabs { display: flex; gap: .3077rem; padding: .6154rem .6154rem 0; }
+  #hero-tabs button { flex: 1; }
+  #hero-tabs [aria-selected=true] { background: var(--ink); color: #14181f; }
+  #hero-count { margin: 0; padding: .6154rem 1.0769rem .3077rem; font-size: .9231rem; opacity: .9; }
+  .sheet { overflow: auto; padding: .3077rem 1.0769rem 1.0769rem; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .3) transparent; }
+  #hero fieldset { min-width: 0; margin: 0; padding: .7692rem 0 .9231rem; border: 0; border-top: 1px solid rgb(255 255 255 / .14); }
+  #hero fieldset:first-child { border-top: 0; }
+  #hero legend { float: left; width: 100%; padding: 0; font-weight: 600; }
+  #hero legend + * { clear: both; }
+  .step { display: flex; align-items: center; gap: .4615rem; padding: .3846rem 0 .5385rem; }
+  .step .value { flex: 1; text-align: center; font-size: 1.1538rem; }
+  .arrow { width: 2.9231rem; font-size: 1.3846rem; line-height: 1; }
+  .chips, .dots { display: flex; flex-wrap: wrap; gap: .4615rem; }
+  .chip { position: relative; padding: .3077rem .7692rem; min-height: 2.1538rem; border-radius: 5px; background: rgb(255 255 255 / .1); cursor: pointer; }
+  .chip:hover { background: rgb(255 255 255 / .2); }
+  .chip:has(:checked) { background: var(--lamp); color: #1b1408; }
+  .chip input, .dot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .chip:has(:focus-visible), .dot:has(:focus-visible), .own:has(:focus-visible) { outline: 2px solid var(--lamp); outline-offset: 2px; }
+  .dots { padding-top: .6154rem; gap: .6154rem; }
+  .dot { position: relative; width: 2.3077rem; height: 2.3077rem; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .35); }
+  .dot:has(:checked) { box-shadow: 0 0 0 2px #14181f, 0 0 0 4px var(--lamp); }
+  .own { gap: .4615rem; padding: 0 .7692rem 0 3px; min-height: 2.3077rem; border-radius: 15px; background: rgb(255 255 255 / .1); cursor: pointer; }
+  .own.on { box-shadow: 0 0 0 2px #14181f, 0 0 0 4px var(--lamp); }
+  .own input { width: 2rem; height: 2rem; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+  .own input::-webkit-color-swatch-wrapper { padding: 0; } .own input::-webkit-color-swatch { border: 0; border-radius: 50%; }
+  .own input::-moz-color-swatch { border: 0; border-radius: 50%; }
+  .note { margin-left: .6154rem; font-weight: 500; font-size: .9231rem; opacity: .8; }
+  .tall { padding-top: .7692rem; } .tall output { min-width: 4.7692rem; text-align: right; }
+  #hero-share label { display: block; } #hero-share p { margin: .7692rem 0; } #hero-share :is(.row, input) { margin-top: .4615rem; }
+  #hero #hero-share .row input { flex: 1; width: auto; min-width: 0; margin: 0; } #hero-share .row { flex-wrap: nowrap; }
+  #hero-code { font-size: .9231rem; }
+  #hero [aria-invalid=true] { border-color: #ff9a86; }
+  #hero-actions { display: flex; flex-wrap: wrap; gap: .4615rem; }
+  #hero-actions button { flex: 1 1 auto; background: rgb(44 50 62 / .92); }
+  #hero-actions button:hover { background: rgb(74 82 98 / .95); }
+  #hero-actions [aria-disabled=true] { color: rgb(243 239 230 / .55); }
+  #hero-actions #hero-use { flex: 1 0 100%; min-height: 3.5385rem; font-size: 1.2308rem; font-weight: 600; background: var(--lamp); color: #1b1408; }
+  #hero-actions #hero-use:hover { background: #ffd691; }
+  #hero-status { flex: 1 0 100%; margin: 0; min-height: 1.3846rem; font-size: .9231rem; text-shadow: 0 1px 3px #000; } #hero-status.bad { color: #ffb3a3; }
+  @media (max-width: 67.5em) { #hero[open] { grid-template-columns: 15.3846rem minmax(0, 1fr) 23.8462rem; } #hero h2 { font-size: 1.6154rem; } }
+  @media (max-width: 51.25em) {
+    #hero { padding: max(.7692rem, env(safe-area-inset-top)) .7692rem max(.7692rem, env(safe-area-inset-bottom)); background: linear-gradient(rgb(12 15 22 / .6), transparent 16%, transparent 40%, rgb(12 15 22 / .7) 55%); }
+    #hero[open] { gap: .5385rem; grid-template: "head" auto "stage" minmax(9.2308rem, 1fr) "clips" auto "cards" auto "side" minmax(0, 44%) / minmax(0, 1fr); }
+    #hero h2 { font-size: 1.3846rem; margin: 0; padding: .6154rem 4.6154rem .4615rem 2px; }
+    #hero-head label { display: flex; } #hero #hero-name { flex: 1; min-width: 0; margin: 0; font-size: 1.2308rem; min-height: 2.7692rem; padding: .3077rem .6154rem; background: rgb(12 15 22 / .7); }
+    #hero-close { position: fixed; top: max(.7692rem, env(safe-area-inset-top)); right: .7692rem; }
+    #hero-side { grid-template-rows: minmax(0, 1fr) auto; gap: .4615rem; }
+    #hero-presets, #hero-clips { display: flex; flex-wrap: nowrap; justify-content: start; justify-self: stretch; overflow-x: auto; scrollbar-width: none; }
+    #hero-clips { padding: .3077rem; gap: .3077rem; } #hero-clips button { flex: 1 0 auto; padding: .3846rem .5385rem; }
+    #hero[data-step=pick] #hero-presets { flex-direction: column; flex-wrap: nowrap; gap: .5385rem; overflow: auto; }
+    #hero[data-step=pick][open] { grid-template-rows: auto minmax(min(38vh, 23.0769rem), 1fr) auto auto 0; }
+    #hero-back { margin: 0 0 .4615rem; } .card { flex: none; padding: .6923rem .8462rem; } .card .row { margin-top: .3077rem; } .strip i { width: 1.2308rem; height: .3077rem; }
+    #hero-actions button { padding: .3846rem .4615rem; min-height: 2.7692rem; } #hero-reset span { display: none; } #hero-status { order: -1; min-height: 0; }
+    #hero-actions #hero-use { flex: 2 1 auto; min-height: 3.2308rem; font-size: 1.0769rem; }
+    #hero input, .own { font-size: 1.2308rem; } /* smaller text makes iOS zoom in */
+  }
+  @media (max-height: 30em) and (orientation: landscape) {
+    #hero { background: linear-gradient(90deg, transparent 45%, rgb(12 15 22 / .7)); }
+    #hero[open] { gap: .4615rem .7692rem; grid-template: "head close side" auto "stage stage side" minmax(0, 1fr) "clips clips act" auto / minmax(0, 1fr) auto minmax(23.0769rem, 48%); }
+    #hero[data-step=pick] #hero-presets { grid-area: 1 / 3 / 4; display: grid; justify-self: stretch; justify-content: stretch; }
+    #hero-side { display: contents; } #hero-close { position: static; grid-area: close; align-self: start; } #hero-panel { grid-area: side; } #hero-actions { grid-area: act; } #hero h2 { font-size: 1.3846rem; margin: 0; } #hero-head { grid-area: 1 / 1 / 2 / 3; } #hero[data-step=make] #hero-head { display: grid; gap: .4615rem; justify-items: start; } #hero[data-step=make] #hero-head label { width: 100%; } #hero[data-step=make] #hero-head h2 { position: absolute; clip-path: inset(50%); } #hero-back { margin: 0; }
+    #hero-clips { flex-wrap: nowrap; overflow-x: auto; justify-content: start; justify-self: stretch; } #hero-clips button { flex: none; }
+    #hero-actions #hero-use { flex: 1 1 auto; min-height: 2.7692rem; font-size: 1.0769rem; } #hero-actions button { padding: .3846rem .5385rem; min-height: 2.7692rem; }
+  }
+  @media (pointer: coarse), (max-width: 51.25em), (max-height: 30em) and (orientation: landscape) {
+    #hero :is(button, .chip, .own, input[type=text], input:not([type]), input[type=range]), #hero-actions #hero-use, #hero #hero-name { min-height: 3.3846rem; min-width: 3.3846rem; }
+    .dot, .own input { width: 3.3846rem; height: 3.3846rem; } .own { border-radius: 22px; }
+  }
+  @media (prefers-reduced-motion: no-preference) { #hero[open] { animation: hero-in .35s ease-out; } @keyframes hero-in { from { opacity: 0; } } }
+  [hidden] { display: none !important; }
+  @media (pointer: coarse) { button, select, summary { min-height: 40px; } }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="view" aria-label="3D city view"></canvas>
+<script>if (!/[?&](cam|shot|hour|season|weather)\b/.test(location.search)) document.getElementById('view').insertAdjacentHTML('afterend', '<div id="harbour"></div>');</script>
+<h1>Gridlight</h1>
+<details id="ui" open hidden>
+  <summary>Time and weather <output id="clock" for="hour"></output></summary>
+  <div id="panel">
+    <div class="row"><label for="hour">Time <input id="hour" type="range" min="0" max="24" step="0.05"></label></div>
+    <div class="row" role="group" aria-label="Time of day">
+      <button data-look="dawn">Dawn</button><button data-look="morning">Morning</button><button data-look="noon">Noon</button>
+      <button data-look="golden">Golden</button><button data-look="dusk">Dusk</button><button data-look="night">Night</button>
+    </div>
+    <div class="row">
+      <label>Season <select id="season"><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
+      <label>Weather <select id="weather"><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="storm">Storm</option><option value="fog">Fog</option><option value="snow">Snow</option></select></label>
+      <button id="cam" aria-pressed="false">Auto tour</button>
+    </div>
+    <p id="hint"></p>
+  </div>
+</details>
+<button id="start" type="button" hidden>Play</button>
+<button id="hero-open" type="button" hidden>Choose hero</button>
+<button id="play-go" type="button" hidden></button>
+<div id="play" hidden>
+  <p id="trial-line" role="status" hidden></p>
+  <div id="map"><canvas aria-hidden="true"></canvas><span></span><kbd aria-hidden="true">M</kbd></div>
+  <button id="bigmap-open" type="button" aria-label="Open the city map">Map</button>
+  <svg id="reticle" viewBox="0 0 22 22" aria-hidden="true" hidden><path d="M5 13V8a6 6 0 0 1 12 0v5M11 17.5v1"/><path d="M5 13V8a6 6 0 0 1 12 0v5M11 17.5v1"/></svg>
+  <svg id="aim" viewBox="0 0 48 48" aria-hidden="true" hidden><g class="hold"><circle cx="24" cy="24" r="12"/><circle cx="24" cy="24" r="12"/></g><g class="far"><path d="M17 14.3a12 12 0 0 0 0 19.4M31 14.3a12 12 0 0 1 0 19.4"/><path d="M17 14.3a12 12 0 0 0 0 19.4M31 14.3a12 12 0 0 1 0 19.4"/></g><g class="none"><path d="M24 20.5v7M20.5 24h7"/><path d="M24 20.5v7M20.5 24h7"/></g></svg>
+  <span id="aim-far" aria-hidden="true"></span><i id="aim-dot" aria-hidden="true" hidden></i>
+  <div id="depth" hidden><span><i></i></span><output aria-label="Depth"></output></div>
+  <p id="play-note" hidden></p>
+  <p id="play-hint"></p>
+  <div id="touch">
+    <div id="stick" aria-hidden="true"><i></i></div>
+    <button type="button" data-do="cable">Swing</button><button type="button" data-do="line">Line</button><button type="button" data-do="jump">Jump</button><button type="button" data-do="dive">Dive</button><button type="button" data-do="grip">Grip</button>
+    <button type="button" data-do="reelIn">Reel</button><button type="button" data-do="pause">Menu</button>
+  </div>
+</div>
+<dialog id="pause" aria-labelledby="pause-title">
+  <h2 id="pause-title">Paused</h2>
+  <button type="button" id="pause-go" autofocus>Carry on</button>
+  <button type="button" id="pause-hero">Change hero</button>
+  <button type="button" id="pause-roof">Back to the starting roof</button>
+  <button type="button" id="pause-fresh">Start afresh: first roof, sunset, clear sky</button>
+  <button type="button" id="pause-trials">Trials and places</button>
+  <button type="button" id="pause-photo">Photo mode</button>
+  <button type="button" id="pause-leave">Leave the hero, see the city</button>
+  <label>Weather <select id="pause-weather"><option value="clear">Clear</option><option value="cloudy">Cloudy</option><option value="rain">Rain</option><option value="storm">Storm</option><option value="fog">Fog</option><option value="snow">Snow</option></select></label>
+  <label>Season <select id="pause-season"><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option><option value="winter">Winter</option></select></label>
+  <label>Time of day <input type="range" id="pause-hour" min="0" max="24" step="0.05"> <output id="pause-hour-n" for="pause-hour"></output></label>
+  <label>Movement <select id="pause-level"><option value="calm">Calm</option><option value="standard">Standard</option><option value="fast">Fast</option></select></label>
+  <label>Speed limit <input type="range" id="pause-cap" min="30" max="72" step="1"> <output id="pause-cap-n" for="pause-cap"></output></label>
+  <label><input type="checkbox" id="pause-edge"> Stop at roof edges when no direction is held</label>
+  <label><input type="checkbox" id="pause-marker"> Show where a jump lands</label>
+  <h3>Keys</h3>
+  <div id="binds"></div>
+  <p id="pause-say" role="status"></p>
+  <label>View speed <input type="range" id="pause-sense" min="-2.3219" max="2" step="any"> <output id="pause-sense-n" for="pause-sense"></output></label>
+  <label><input type="checkbox" id="pause-invert"> Invert up and down</label>
+  <label><input type="checkbox" id="pause-auto"> Automatic lines: hold the key, no aiming</label>
+  <label><input type="checkbox" id="pause-grip"> Grip: press once instead of holding</label>
+  <label><input type="checkbox" id="pause-sprint"> Sprint: press once instead of holding</label>
+  <label><input type="checkbox" id="pause-walk"> Precise steps: press once instead of holding</label>
+  <label><input type="checkbox" id="pause-hint"> Show hints while playing</label>
+  <label><input type="checkbox" id="pause-blur"> Motion blur</label>
+  <label><input type="checkbox" id="pause-map"> Corner map</label>
+  <label>Picture <select id="pause-quality" aria-describedby="pause-quality-says"><option value="auto">Auto</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+  <p id="pause-quality-says" role="status"></p>
+  <button type="button" id="pause-lessons">Start the hints again</button>
+  <button type="button" id="pause-keys">Reset keys</button>
+  <button type="button" id="pause-credits">Credits</button>
+  <p>Swing mode: aim with the mouse, hold the left button to fire a line there, let go to drop it. Ring: the line will hold. Dashed ring beside a small cross: nothing to hold where you aim, the line will go to that ledge. Broken ring: too far. No ring: nothing in reach; keep the button down and the line goes as soon as there is. A click a little early still counts. Hold the grip while you fire to keep the old line too, and jump to launch off. Pull in or push forward through the bottom of a swing and let go on the way up: each swing gets faster, and you land running. Water: forward to swim, dive to go down, jump to come up; you stay at the depth where you let go, and under water you swim where you look. At the surface, jump to leap, swim against a wall or bank to climb out. Right mouse button grips a wall, the wheel reels; walk backwards off a roof while gripping to climb down. With automatic lines, hold the swing key and the launchers find their own holds. Gamepad: right bumper swing mode, right trigger line, left trigger grip, left bumper reel in, D-pad down reel out, A jump, B dive, left stick press sprint, right stick press centres the view.</p>
+</dialog>
+<dialog id="photo" aria-label="Photo mode" tabindex="-1" autofocus>
+  <div id="photo-panel">
+    <label>Lens <input type="range" id="photo-lens" min="0" max="1" step="any"> <output></output></label>
+    <label>Focus <input type="range" id="photo-focus" min="0" max="1" step="any"> <output></output><button type="button" id="photo-hero">On the hero</button></label>
+    <label>Time <input type="range" id="photo-hour" min="0" max="24" step="0.05"> <output></output></label>
+    <label>Weather <select id="photo-weather"></select></label>
+    <div class="row"><button type="button" id="photo-save">Save picture</button><button type="button" id="photo-close">Back to play</button></div>
+    <p>Drag to look, movement keys to move, E and Q up and down, Shift faster, wheel for the lens. Two fingers move on a touch screen.</p>
+    <p id="photo-say" role="status"></p>
+  </div>
+</dialog>
+<dialog id="trials" aria-labelledby="trials-title">
+  <h2 id="trials-title" tabindex="-1" autofocus>Trials</h2>
+  <p>From one place to another on your own feet and lines. The clock starts when you move. Your best run comes along as a pale figure.</p>
+  <p id="trials-say" role="status"></p>
+  <button type="button" id="trials-stop" hidden></button>
+  <h3>Card of the day</h3><div id="trials-day"></div>
+  <div id="trials-more"><h3>Courier</h3><p>Bring a parcel to a street corner in time, on foot, by line, train or ferry. <span id="trials-sum"></span></p><ul id="trials-post"></ul>
+  <h3>Beat the train</h3><p>From street to street, against the next train of the timetable. Getting on one ends the race. The city's clock does not wait while you pause.</p><ul id="trials-races"></ul></div>
+  <h3>All trials</h3><ul id="trials-list"></ul>
+  <div id="trials-places"><h3 id="trials-count">Places</h3><ul id="trials-book"></ul></div>
+  <button type="button" id="trials-close">Close</button>
+</dialog>
+<dialog id="credits" aria-labelledby="credits-title">
+  <h2 id="credits-title" tabindex="-1" autofocus>Credits</h2>
+  <dl></dl>
+  <button type="button" id="credits-close">Close</button>
+</dialog>
+<dialog id="hero" aria-labelledby="hero-title" data-state="loading" data-step="pick">
+  <div id="hero-head">
+    <h2 id="hero-title" tabindex="-1" autofocus>Choose your hero</h2>
+    <button id="hero-back" type="button">Back to choices</button>
+    <label>Name, up to 20 characters <input id="hero-name" type="text" autocomplete="off" spellcheck="false" placeholder="Name your hero"></label>
+  </div>
+  <div id="hero-presets" role="group" aria-label="Heroes"></div>
+  <div id="hero-stage" role="slider" tabindex="0" aria-label="Turn hero" aria-valuemin="0" aria-valuemax="359" aria-valuenow="0"></div>
+  <div id="hero-wait" role="status"><p>Loading heroes…</p><button id="hero-retry" type="button">Try again</button></div>
+  <div id="hero-clips" role="group" aria-label="Preview moves">
+    <button type="button" data-clip="Idle">Idle</button><button type="button" data-clip="Walk">Walk</button><button type="button" data-clip="Run">Run</button>
+    <button type="button" data-clip="Jump">Jump</button><button type="button" data-clip="Swing">Swing</button><button type="button" data-clip="Wave">Wave</button>
+    <button type="button" id="hero-view">Close up</button>
+  </div>
+  <div id="hero-side">
+    <button id="hero-close" type="button">Close</button>
+    <div id="hero-panel">
+      <div id="hero-tabs" role="tablist" aria-label="Customise">
+        <button type="button" role="tab" id="tab-parts" aria-controls="hero-parts" aria-selected="true">Parts</button>
+        <button type="button" role="tab" id="tab-colors" aria-controls="hero-colors" aria-selected="false" tabindex="-1">Colours</button>
+        <button type="button" role="tab" id="tab-share" aria-controls="hero-share" aria-selected="false" tabindex="-1">Share</button>
+      </div>
+      <p id="hero-count"></p>
+      <div id="hero-parts" class="sheet" role="tabpanel" aria-labelledby="tab-parts"></div>
+      <div id="hero-colors" class="sheet" role="tabpanel" aria-labelledby="tab-colors" hidden></div>
+      <div id="hero-share" class="sheet" role="tabpanel" aria-labelledby="tab-share" hidden>
+        <p>A share code holds the parts, colours, height and wear. The name stays with you.</p>
+        <label for="hero-code">Your code</label>
+        <div class="row"><input id="hero-code" type="text" readonly><button id="hero-copy" type="button">Copy</button></div>
+        <form id="hero-load" novalidate><p><label for="hero-paste">Paste a code</label></p>
+          <div class="row"><input id="hero-paste" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="hero-status"><button>Load</button></div></form>
+      </div>
+    </div>
+    <div id="hero-actions">
+      <button id="hero-random" type="button">Randomise</button><button id="hero-undo" type="button" aria-disabled="true">Undo</button><button id="hero-reset" type="button">Reset<span></span></button>
+      <button id="hero-use" type="button">Use this hero</button>
+      <p id="hero-status" role="status"></p>
+    </div>
+  </div>
+</dialog>
+<dialog id="bigmap" aria-labelledby="bigmap-title">
+  <canvas tabindex="0" autofocus role="application" aria-label="Map of the city. Arrow keys move it, plus and minus zoom, Enter sets a waypoint in the middle, slash goes to the search." aria-describedby="bigmap-say"></canvas>
+  <div id="bigmap-find">
+    <h2 id="bigmap-title">City map</h2>
+    <input id="bigmap-ask" type="search" aria-label="Search streets, crossings, stations and places" placeholder="Street, station or place" autocomplete="off" spellcheck="false">
+    <p id="bigmap-count" role="status"></p>
+    <ul id="bigmap-found" aria-label="Search results"></ul>
+  </div>
+  <button id="bigmap-close" type="button">Close</button>
+  <details id="bigmap-key"><summary>Legend</summary><ul>
+    <li><i style="background:#ffc46b"></i>You</li><li><i style="background:#8fe0ff"></i>Waypoint</li><li><i style="background:linear-gradient(90deg,#5a5248,#cbbfad)"></i>Building, lighter is taller</li>
+    <li><i style="background:#5d6678"></i>Road</li><li><i style="background:#8a7f6a"></i>Bridge</li><li><i style="background:#2f6b3c"></i>Park</li></ul><div id="bigmap-layers" role="group" aria-label="Layers"></div></details>
+  <div id="bigmap-card"><p id="bigmap-say" role="status"></p><span id="bigmap-far"></span><button id="bigmap-way" type="button" hidden>Waypoint</button><button id="bigmap-cab" type="button" hidden>Call a cab here</button><button id="bigmap-train" type="button" hidden>Call a train to here</button><button id="bigmap-bus" type="button" hidden>Buses from here</button><button id="bigmap-clear" type="button" hidden>Remove</button></div>
+  <div id="bigmap-zoom" role="group" aria-label="View"><button id="bigmap-in" type="button" aria-label="Zoom in">+</button><button id="bigmap-out" type="button" aria-label="Zoom out">−</button><button id="bigmap-me" type="button" aria-label="Go to where you are">Me</button><button id="bigmap-north" type="button" aria-label="North up, else the streets of Manhattan straight up" aria-pressed="true">N</button></div>
+</dialog>
+<div id="msg" role="status">Building the city…</div>
+<script type="module" src="js/main.js" onerror="document.getElementById('msg').textContent='The city could not load. Check your connection and reload the page.'"></script>
+</body>
+</html>

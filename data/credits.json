@@ -1,0 +1,64 @@
+[
+ {
+  "what": "Buildings, land use, streets, pavements, parks, water, terrain and street trees",
+  "who": "City of New York, NYC Open Data (Office of Technology and Innovation, Department of City Planning, NYC Parks)",
+  "licence": "Public data: no licence fee, no warranty",
+  "note": "Changed: outlines simplified and cut into tiles; roofs from the city's 3-D model of 2014 where there is one, else by rule; house fronts, rooms, shops, signals and the number of cars are invented or estimated.",
+  "url": "https://opendata.cityofnewyork.us",
+  "real": 1
+ },
+ {
+  "what": "Cars a day on the river crossings",
+  "who": "Metropolitan Transportation Authority (hourly crossings, May 2024) and Port Authority of New York and New Jersey (2015, Bayonne 2012), through data.ny.gov",
+  "licence": "Public data: no licence fee, no warranty",
+  "note": "Changed: means of a day, 7 % of them in the rush hour. Four East River bridges are our own estimate.",
+  "url": "https://data.ny.gov/",
+  "real": 1
+ },
+ {
+  "file": "transit/credits.json",
+  "real": 1
+ },
+ {
+  "file": "places.json.gz",
+  "real": 1
+ },
+ {
+  "what": "The three hand-made lands of this city",
+  "who": "Gridlight",
+  "note": "A made-up plan after New York. No survey data in it.",
+  "real": 0
+ },
+ {
+  "what": "three.js 0.180, the 3-D library",
+  "who": "Copyright 2010-2025 three.js authors",
+  "licence": "MIT License",
+  "note": "Unchanged.",
+  "url": "https://github.com/mrdoob/three.js/blob/r180/LICENSE"
+ },
+ {
+  "what": "meshoptimizer, unpacks the heroes",
+  "who": "Copyright 2016-2025 Arseny Kapoulkine",
+  "licence": "MIT License",
+  "note": "Unchanged, as it comes with three.js.",
+  "url": "https://github.com/zeux/meshoptimizer/blob/master/LICENSE.md"
+ },
+ {
+  "what": "earcut 3.0.1, cuts outlines into triangles",
+  "who": "Copyright 2024 Mapbox",
+  "licence": "ISC License",
+  "note": "Unchanged.",
+  "url": "https://github.com/mapbox/earcut/blob/v3.0.1/LICENSE",
+  "real": 1
+ },
+ {
+  "what": "Lettering",
+  "who": "The fonts of your own device",
+  "note": "No font files come with the game."
+ },
+ {
+  "what": "Heroes, people, cars, trees, sounds and pictures",
+  "who": "Gridlight",
+  "note": "Made for this game by its own programs."
+ }
+]

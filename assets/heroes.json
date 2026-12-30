@@ -1,0 +1,250 @@
+{
+ "slots": {
+  "body": [
+   "lean",
+   "sturdy",
+   "compact"
+  ],
+  "head": [
+   "angular",
+   "square",
+   "round",
+   "oval",
+   "longoval"
+  ],
+  "hair": [
+   "none",
+   "swept",
+   "curlycrop",
+   "curlybeard",
+   "puff",
+   "braid",
+   "ponytail",
+   "bob",
+   "locs",
+   "buzz",
+   "buzzbeard",
+   "headscarf",
+   "beanie",
+   "fringe"
+  ],
+  "eyewear": [
+   "none",
+   "visor",
+   "goggles",
+   "roundspecs",
+   "squarespecs",
+   "shades",
+   "slimspecs"
+  ],
+  "top": [
+   "cropjacket",
+   "quiltvest",
+   "bomber",
+   "boilertop",
+   "hoodie",
+   "tee",
+   "suitjacket",
+   "ziphoodie"
+  ],
+  "bottom": [
+   "slimtrousers",
+   "workpants",
+   "rollershorts",
+   "boilerpants",
+   "joggers",
+   "cargoshorts",
+   "suittrousers",
+   "baggyjeans"
+  ],
+  "shoes": [
+   "hightops",
+   "workboots",
+   "chunky",
+   "paintboots",
+   "runners",
+   "dressshoes",
+   "lowtops"
+  ],
+  "gear": [
+   "none",
+   "wristreel",
+   "hipwinch",
+   "tetherdiscs",
+   "clampharness",
+   "watchreel",
+   "linegrips"
+  ],
+  "extra": [
+   "none",
+   "scarf",
+   "headphones",
+   "backpack",
+   "sling",
+   "neckerchief",
+   "tie"
+  ]
+ },
+ "labels": {
+  "none": "None",
+  "lean": "Lean",
+  "sturdy": "Sturdy",
+  "compact": "Compact",
+  "angular": "Angular",
+  "square": "Square",
+  "round": "Round",
+  "oval": "Oval",
+  "swept": "Swept Undercut",
+  "curlycrop": "Curly Crop",
+  "curlybeard": "Curly Crop + Beard",
+  "puff": "Big Puff",
+  "braid": "Long Braid",
+  "ponytail": "Ponytail",
+  "bob": "Bob",
+  "locs": "Locs",
+  "buzz": "Buzz Cut",
+  "buzzbeard": "Buzz Cut + Beard",
+  "headscarf": "Headscarf",
+  "beanie": "Beanie",
+  "visor": "Wraparound Visor",
+  "goggles": "Forehead Goggles",
+  "roundspecs": "Round Glasses",
+  "squarespecs": "Square Glasses",
+  "shades": "Sport Shades",
+  "cropjacket": "Cropped Jacket",
+  "quiltvest": "Quilted Vest",
+  "bomber": "Bomber",
+  "boilertop": "Boiler Suit Top",
+  "hoodie": "Hoodie",
+  "tee": "Tee",
+  "slimtrousers": "Tapered Trousers",
+  "workpants": "Canvas Work Trousers",
+  "rollershorts": "Shorts + Leggings",
+  "boilerpants": "Boiler Suit Legs",
+  "joggers": "Joggers",
+  "cargoshorts": "Cargo Shorts",
+  "hightops": "High-Tops",
+  "workboots": "Work Boots",
+  "chunky": "Chunky Trainers",
+  "paintboots": "Painter's Boots",
+  "runners": "Runners",
+  "wristreel": "Wrist Reel",
+  "hipwinch": "Hip Winch + Tool Roll",
+  "tetherdiscs": "Tether Discs",
+  "clampharness": "Clamp Harness",
+  "scarf": "Split Scarf",
+  "headphones": "Headphones",
+  "backpack": "Courier Pack",
+  "sling": "Sling Bag",
+  "neckerchief": "Neckerchief",
+  "slot:body": "Build",
+  "slot:head": "Face",
+  "slot:hair": "Hair",
+  "slot:eyewear": "Eyewear",
+  "slot:top": "Top",
+  "slot:bottom": "Bottoms",
+  "slot:shoes": "Shoes",
+  "slot:gear": "Gear",
+  "slot:extra": "Extra",
+  "longoval": "Long Oval",
+  "fringe": "Choppy Fringe",
+  "slimspecs": "Slim Glasses",
+  "suitjacket": "Suit Jacket + Shirt",
+  "ziphoodie": "Heavy Zip Hoodie",
+  "suittrousers": "Suit Trousers",
+  "baggyjeans": "Baggy Jeans",
+  "dressshoes": "Dress Shoes",
+  "lowtops": "Worn Low-Tops",
+  "watchreel": "Watch Reel + Cord",
+  "tie": "Striped Tie (with suit)",
+  "linegrips": "Line Launchers + Watch"
+ },
+ "fixed": {
+  "white": "#f2ece0",
+  "dark": "#26242c"
+ },
+ "swatches": {
+  "skin": [
+   "#f3cfb3",
+   "#e0ab86",
+   "#c68a62",
+   "#a56c47",
+   "#8a5a3c",
+   "#6b412b",
+   "#4a2c1f"
+  ],
+  "hair": [
+   "#1d1518",
+   "#2b2230",
+   "#4a2d1c",
+   "#8c3f1f",
+   "#c98a45",
+   "#e6d3a8",
+   "#8f8f98",
+   "#4b8f8c"
+  ],
+  "eyes": [
+   "#2f1c12",
+   "#5a3a22",
+   "#4c7a6a",
+   "#4f79a8",
+   "#7a7f86"
+  ]
+ },
+ "presets": [
+  {
+   "id": "mk1",
+   "name": "mk1",
+   "line": "Dressed for the lobby. Leaves by the roof.",
+   "height": 1.03,
+   "build": {
+    "body": "lean",
+    "head": "longoval",
+    "hair": "fringe",
+    "eyewear": "slimspecs",
+    "top": "suitjacket",
+    "bottom": "suittrousers",
+    "shoes": "dressshoes",
+    "gear": "linegrips",
+    "extra": "none"
+   },
+   "colors": {
+    "skin": "#c48e69",
+    "hair": "#2b1a10",
+    "eyes": "#3f2616",
+    "primary": "#20273b",
+    "secondary": "#20273b",
+    "accent": "#9c2430",
+    "metal": "#4a4d53",
+    "glow": "#ffd9a0"
+   }
+  },
+  {
+   "id": "mk2",
+   "name": "mk2",
+   "line": "Same hands. Day off.",
+   "height": 1.03,
+   "build": {
+    "body": "lean",
+    "head": "longoval",
+    "hair": "fringe",
+    "eyewear": "slimspecs",
+    "top": "ziphoodie",
+    "bottom": "baggyjeans",
+    "shoes": "lowtops",
+    "gear": "linegrips",
+    "extra": "none"
+   },
+   "colors": {
+    "skin": "#c48e69",
+    "hair": "#2b1a10",
+    "eyes": "#3f2616",
+    "primary": "#1d1e22",
+    "secondary": "#5a7090",
+    "accent": "#a5442f",
+    "metal": "#6e7178",
+    "glow": "#ffd9a0"
+   }
+  }
+ ]
+}
